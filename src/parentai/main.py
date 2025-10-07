@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .logging_config import configure_logging
-from .config import PROVIDER, DEFAULT_TEMPERATURE, DEFAULT_MAX_NEW_TOKENS
+from .config import PROVIDER, DEFAULT_TEMPERATURE, DEFAULT_MAX_NEW_TOKENS, MISTRAL_MODEL
 from .mistral_client import init_client, close_client
 from .utils import normalize_messages
 from .chat_service import generate_with_autocontinue
@@ -57,7 +57,6 @@ async def chat(request: Request):
         reply = await generate_with_autocontinue(incoming_messages, model=model, temperature=temperature, max_tokens=tokens)
         return {"reply": reply, "model": model or "open-mistral-7b"}
     except HTTPException as he:
-        # Αν προέρχεται από μας / upstream με χρήσιμη λεπτομέρεια, προώθησέ το
         raise he
     except Exception as e:
         logger.exception("Unhandled error in /chat: %s", e)
@@ -83,5 +82,6 @@ async def chat_stream(request: Request):
             yield b"data: [DONE]\n\n"
         return StreamingResponse(error_stream(), media_type="text/event-stream")
 
-    stream = sse_stream_generator(incoming_messages, model or None, temperature, tokens)
+    # Πέρνα default μοντέλο αν λείπει
+    stream = sse_stream_generator(incoming_messages, model or MISTRAL_MODEL, temperature, tokens)
     return StreamingResponse(stream, media_type="text/event-stream")
